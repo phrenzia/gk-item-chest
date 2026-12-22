@@ -20,6 +20,7 @@ namespace GKItemChest
         public static ManualLogSource Log;
         public static Plugin Instance;
         public static bool WindowOpen, OverSlot;
+        public static ConfigEntry<bool> CfgMenuClick;
 
         ConfigEntry<bool> _dump;
         Rect _toolbar, _slot;
@@ -31,6 +32,7 @@ namespace GKItemChest
         {
             Log = Logger;
             Instance = this;
+            CfgMenuClick = Config.Bind("General", "ClickIngredients", true, "Click an ingredient in a crafting, cooking or building menu to add it to your inventory.");
             _dump = Config.Bind("Debug", "DumpItems", false, "Write every item id, type and name to BepInEx/item_chest_items.txt once the game data is loaded.");
             new Harmony("gkitemchest.chest").PatchAll();
             Log.LogInfo("GK Item Chest 0.1.0 loaded.");
@@ -59,7 +61,8 @@ namespace GKItemChest
 
         void OnGUI()
         {
-            if (!InGame || !BaseGUI.all_guis_closed) return;
+            if (!InGame) return;
+            if (!BaseGUI.all_guis_closed) { GUI.depth = -60; DrawToast(GameArt.UiK, true); return; }
             GUI.depth = -60;
             if (Time.unscaledTime >= _nextMeasure)
             {
@@ -73,22 +76,23 @@ namespace GKItemChest
                 if (WindowOpen)
                 {
                     float js = Mathf.Min(Screen.width / ChestWindow.VW, Screen.height / ChestWindow.VH);
-                    float ox = (Screen.width - ChestWindow.VW * js) / 2f, oy = (Screen.height - ChestWindow.VH * js) / 2f;
+                    float ox = Mathf.Round((Screen.width - ChestWindow.VW * js) / 2f), oy = Mathf.Round((Screen.height - ChestWindow.VH * js) / 2f);
                     GUI.matrix = Matrix4x4.TRS(new Vector3(ox, oy, 0), Quaternion.identity, new Vector3(js, js, 1));
                     GameArt.TextBoost = 1.5f;
+                    GameArt.RefK = 1080f / ChestWindow.VH;
                     _window.Draw(this);
-                    GameArt.TextBoost = 1f;
+                    GameArt.TextBoost = 1f; GameArt.RefK = 0f;
                     GUI.matrix = old;
                 }
 
                 if (_toolbar.width < 10) { _slot = Rect.zero; return; }
-                float k = Screen.height / 1080f;
-                float size = Mathf.Round(_toolbar.height * 0.7f), gap = 14 * k;
+                float k = GameArt.UiK;
+                Hud.Slots(_toolbar, k, out float size, out float gap);
                 _slot = new Rect(_toolbar.xMax + gap, _toolbar.y + (_toolbar.height - size) / 2f, size, size);
                 DrawSlot(k);
                 DrawToast(k);
             }
-            finally { GUI.matrix = old; GameArt.TextBoost = 1f; }
+            finally { GUI.matrix = old; GameArt.TextBoost = 1f; GameArt.RefK = 0f; }
         }
 
         void DrawSlot(float k)
@@ -117,13 +121,14 @@ namespace GKItemChest
 
         public void Toast(string t) { _toast = t; _toastUntil = Time.unscaledTime + 2.2f; }
 
-        void DrawToast(float k)
+        void DrawToast(float k, bool inMenu = false)
         {
             if (_toast == null || Time.unscaledTime >= _toastUntil) return;
-            float w = Look.TextW(_toast, 14, FontStyle.Bold) + 40 * k, h = Look.LineH(14, FontStyle.Bold) + 22 * k;
-            var r = new Rect(Screen.width / 2f - w / 2f, _toolbar.y - h - 40 * k, w, h);
+            int fs = Mathf.RoundToInt(14 * k);
+            float w = Look.TextW(_toast, fs, FontStyle.Bold) + 40 * k, h = Look.LineH(fs, FontStyle.Bold) + 22 * k;
+            var r = new Rect(Screen.width / 2f - w / 2f, inMenu ? 24 * k : _toolbar.y - h - 40 * k, w, h);
             Look.Window(r);
-            Look.Label(r, _toast, 14, Look.Yellow, FontStyle.Bold, TextAnchor.MiddleCenter);
+            Look.Label(r, _toast, fs, Look.Yellow, FontStyle.Bold, TextAnchor.MiddleCenter);
         }
 
         const int MaxBig = 5; // big items land on the ground one by one: keep a click from burying the player
@@ -159,6 +164,20 @@ namespace GKItemChest
             if (blanks + slots == 0) return;
             Log.LogInfo("Freed " + (blanks + slots) + " hidden slots (" + blanks + " blank): " + string.Join(", ", hidden.Select(i => i.id)) + ". Now " + inv.Count + "/" + player.data.inventory_size + " used.");
             Toast("Freed " + (blanks + slots) + " hidden inventory slots" + (slots > 0 ? ": big items are at your feet" : ""));
+        }
+
+        /// <summary>Adds what fits, and returns how many that was. Nothing is dropped.</summary>
+        public int AddToBag(string id, ItemDefinition def, int count)
+        {
+            var player = MainGame.me.player;
+            int left = count, stack = Math.Max(1, def.stack_count);
+            while (left > 0)
+            {
+                int n = Math.Min(Math.Min(stack, left), player.data.CanAddCount(id, true));
+                if (n <= 0 || !player.AddToInventory(new Item(id, n))) break;
+                left -= n;
+            }
+            return count - left;
         }
 
         /// <summary>Puts items in the player's inventory; whatever doesn't fit is dropped at their feet.</summary>

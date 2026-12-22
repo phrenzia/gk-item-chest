@@ -14,6 +14,14 @@ A BepInEx 5 plugin that adds a chest slot to the right of the hotbar. Click it t
 
 Items that don't fit in your inventory are dropped at your feet. Big items you carry overhead (crates, logs, ...) are always dropped at your feet, up to 5 per click, because the game never shows them in the inventory. Any already hidden in your inventory are dropped too, which frees their slots. Gold stars on a cell mark the item's quality variant.
 
+In crafting, cooking and building menus, click an ingredient to get it without opening the chest:
+
+- A click adds what the recipe is short of, for the amount you picked. If you already have enough, it adds that much again.
+- Big items go to a stockpile in the same area, if there is room.
+- Nothing is dropped: with a full bag you get what fits.
+- For recipes with star quality, open the recipe and pick the star with the arrows first. With enough in stock, a click there opens the game's own picker as before.
+- Mouse only; a controller works as in the plain game.
+
 The window borrows the game's own art and pixel fonts at runtime; nothing from the game is included in this repository.
 
 Refugee Happiness (Game of Crone) can be used from your bag: right-click it and pick Use. It adds as much of the stack as the camp has room for (Camp Quality is the limit) and the rest stays in your bag.
@@ -25,4 +33,4 @@ Refugee Happiness (Game of Crone) can be used from your bag: right-click it and 
 
 ## Settings
 
-`BepInEx\config\gkitemchest.chest.cfg`: `Debug.DumpItems` writes every item id, type and tab to `BepInEx\item_chest_items.txt`.
+`BepInEx\config\gkitemchest.chest.cfg`: `General.ClickIngredients` (default on) turns clicking ingredients in menus on or off. `Debug.DumpItems` writes every item id, type and tab to `BepInEx\item_chest_items.txt`.

@@ -47,7 +47,7 @@ namespace GKItemChest
             Plugin.Log.LogInfo("Item chest: " + All.Count + " items.");
         }
 
-        static bool Usable(ItemDefinition d)
+        public static bool Usable(ItemDefinition d)
         {
             if (d == null || string.IsNullOrEmpty(d.id) || d.not_used || d.is_placeholder) return false;
             int t = (int)d.type;

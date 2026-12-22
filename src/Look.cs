@@ -167,7 +167,8 @@ namespace GKItemChest
             float lh = LineH(13, FontStyle.Bold) + 6, sh = string.IsNullOrEmpty(sub) ? 0 : LineH(12) + 4;
             var m = Event.current.mousePosition;
             var r = new Rect(m.x + 16, m.y + 18, w + 22, lh + sh + 10);
-            var vis = GUIUtility.ScreenToGUIRect(new Rect(0, 0, Screen.width, Screen.height));
+            var gm = GUI.matrix;
+            var vis = Rect.MinMaxRect(-gm.m03 / gm.m00, -gm.m13 / gm.m11, (Screen.width - gm.m03) / gm.m00, (Screen.height - gm.m13) / gm.m11);
             if (r.xMax > vis.xMax) r.x = m.x - r.width - 8;
             if (r.yMax > vis.yMax) r.y = m.y - r.height - 8;
             if (!GameArt.Sliced(r, "button_border", 3, 3, 3, 3)) { Fill(r, Edge); Fill(new Rect(r.x + 1, r.y + 1, r.width - 2, r.height - 2), Dark); }

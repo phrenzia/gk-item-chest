@@ -4,6 +4,24 @@ namespace GKItemChest
 {
     public static class Hud
     {
+        static int _left = -1;
+
+        /// <summary>Size and spacing of the mod buttons beside the hotbar. All mods work it out the same way, so the row lines up;
+        /// on a narrow screen it shrinks to stay on it.</summary>
+        public static void Slots(Rect bar, float k, out float size, out float gap)
+        {
+            if (_left < 0)
+            {
+                var mods = BepInEx.Bootstrap.Chainloader.PluginInfos;
+                _left = (mods.ContainsKey("gkbonesteed.mount") ? 1 : 0) + (mods.ContainsKey("gkenergypotion.tonic") ? 2 : 0) + (mods.ContainsKey("gkbodydelivery.button") ? 1 : 0);
+            }
+            size = Mathf.Round(bar.height * 0.7f); gap = 14 * k;
+            float f = Mathf.Min((Screen.width - bar.xMax - 4) / (gap + size), _left > 0 ? (bar.x - 4) / (_left * (gap + size)) : 1f);
+            if (f >= 1f) return;
+            f = Mathf.Max(0.3f, f);
+            size = Mathf.Floor(size * f); gap = Mathf.Floor(gap * f);
+        }
+
         /// <summary>Screen-space rect (IMGUI coordinates, y down) covering every visible NGUI widget under t.</summary>
         public static Rect ScreenRectOf(Transform t)
         {
