@@ -48,10 +48,11 @@ namespace GKItemChest
                 try { Catalog.Dump(Path.Combine(Paths.BepInExRootPath, "item_chest_items.txt")); } catch (Exception e) { Log.LogWarning("dump: " + e.Message); }
             }
 
-            if (!InGame) { WindowOpen = false; OverSlot = false; return; }
+            if (!InGame) { WindowOpen = false; OverSlot = false; _nextSlotCheck = 0f; return; }
             if (WindowOpen && (Input.GetKeyDown(KeyCode.Escape) || !BaseGUI.all_guis_closed)) Close();
             var m = new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y);
             OverSlot = BaseGUI.all_guis_closed && _slot.Contains(m);
+            FreeHiddenSlots();
         }
 
         public void Close() { WindowOpen = false; GUIUtility.keyboardControl = 0; }
@@ -125,17 +126,54 @@ namespace GKItemChest
             Look.Label(r, _toast, 14, Look.Yellow, FontStyle.Bold, TextAnchor.MiddleCenter);
         }
 
+        const int MaxBig = 5; // big items land on the ground one by one: keep a click from burying the player
+        float _nextSlotCheck;
+
+        /// <summary>Crates, logs and other big items are carried overhead. The inventory screen never draws them, so one that
+        /// ends up inside (older versions of this mod put them there) is an invisible used slot. Drop those at the player's
+        /// feet, and clear blank entries, which also count as used.</summary>
+        void FreeHiddenSlots()
+        {
+            if (Time.unscaledTime < _nextSlotCheck) return;
+            bool first = _nextSlotCheck == 0f;
+            _nextSlotCheck = Time.unscaledTime + 3f;
+            if (first || !BaseGUI.all_guis_closed) return; // let the save settle first
+            var player = MainGame.me.player;
+            var inv = player.data?.inventory;
+            if (inv == null) return;
+
+            int blanks = inv.RemoveAll(i => i == null || i.IsEmpty());
+            var hidden = inv.Where(i => i.definition != null && i.definition.is_big && !i.definition.player_cant_throw_out).ToList();
+            int slots = 0;
+            foreach (var it in hidden)
+            {
+                try
+                {
+                    while (it.value > 1) { player.DropItem(new Item(it.id, 1)); it.value--; }
+                    player.DropItem(new Item(it) { value = 1 });
+                    inv.RemoveAll(x => ReferenceEquals(x, it));
+                    slots++;
+                }
+                catch (Exception e) { Log.LogWarning("free slot " + it.id + ": " + e.Message); break; }
+            }
+            if (blanks + slots == 0) return;
+            Log.LogInfo("Freed " + (blanks + slots) + " hidden slots (" + blanks + " blank): " + string.Join(", ", hidden.Select(i => i.id)) + ". Now " + inv.Count + "/" + player.data.inventory_size + " used.");
+            Toast("Freed " + (blanks + slots) + " hidden inventory slots" + (slots > 0 ? ": big items are at your feet" : ""));
+        }
+
         /// <summary>Puts items in the player's inventory; whatever doesn't fit is dropped at their feet.</summary>
         public void Give(Catalog.Entry it, int count)
         {
             var player = MainGame.me.player;
-            int stack = Math.Max(1, it.Def.stack_count);
+            bool big = it.Def.is_big; // carried overhead, never kept in the inventory
+            if (big) count = Math.Min(count, MaxBig);
+            int stack = big ? 1 : Math.Max(1, it.Def.stack_count);
             int left = count, dropped = 0;
             while (left > 0)
             {
                 int n = Math.Min(stack, left);
                 bool ok = false;
-                try { ok = player.AddToInventory(new Item(it.Id, n)); } catch (Exception e) { Log.LogWarning("add " + it.Id + ": " + e.Message); }
+                if (!big) try { ok = player.AddToInventory(new Item(it.Id, n)); } catch (Exception e) { Log.LogWarning("add " + it.Id + ": " + e.Message); }
                 if (!ok)
                 {
                     try { player.DropItem(new Item(it.Id, n)); dropped += n; } catch (Exception e) { Log.LogWarning("drop " + it.Id + ": " + e.Message); }
@@ -143,7 +181,8 @@ namespace GKItemChest
                 left -= n;
             }
             try { Sounds.PlaySound("gui_item_pickup"); } catch { }
-            Toast(dropped > 0 ? "Inventory full: dropped " + dropped + " x " + it.Name + " at your feet"
+            Toast(big ? "Dropped " + dropped + " x " + it.Name + " at your feet"
+                : dropped > 0 ? "Inventory full: dropped " + dropped + " x " + it.Name + " at your feet"
                               : "Added " + count + " x " + it.Name);
         }
     }

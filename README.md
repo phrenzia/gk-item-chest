@@ -12,7 +12,7 @@ A BepInEx 5 plugin that adds a chest slot to the right of the hotbar. Click it t
 | Right-click an item | Adds a full stack |
 | Esc | Closes the window |
 
-Items that don't fit in your inventory are dropped at your feet. Gold stars on a cell mark the item's quality variant.
+Items that don't fit in your inventory are dropped at your feet. Big items you carry overhead (crates, logs, ...) are always dropped at your feet, up to 5 per click, because the game never shows them in the inventory. Any already hidden in your inventory are dropped too, which frees their slots. Gold stars on a cell mark the item's quality variant.
 
 The window borrows the game's own art and pixel fonts at runtime; nothing from the game is included in this repository.
 
