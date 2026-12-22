@@ -174,6 +174,12 @@ namespace GKItemChest
                 int n = Math.Min(stack, left);
                 bool ok = false;
                 if (!big) try { ok = player.AddToInventory(new Item(it.Id, n)); } catch (Exception e) { Log.LogWarning("add " + it.Id + ": " + e.Message); }
+                if (!ok && it.Id == Happiness.Id)
+                {
+                    // picked up from the ground it goes straight to the camp, and anything over the limit is lost: keep it out of the world
+                    Toast(count == left ? "Inventory full" : "Inventory full: added " + (count - left) + " x " + it.Name);
+                    return;
+                }
                 if (!ok)
                 {
                     try { player.DropItem(new Item(it.Id, n)); dropped += n; } catch (Exception e) { Log.LogWarning("drop " + it.Id + ": " + e.Message); }

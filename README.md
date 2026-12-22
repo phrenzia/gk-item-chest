@@ -16,6 +16,8 @@ Items that don't fit in your inventory are dropped at your feet. Big items you c
 
 The window borrows the game's own art and pixel fonts at runtime; nothing from the game is included in this repository.
 
+Refugee Happiness (Game of Crone) can be used from your bag: right-click it and pick Use. It adds as much of the stack as the camp has room for (Camp Quality is the limit) and the rest stays in your bag.
+
 ## Install
 
 1. Install [BepInEx 5](https://github.com/BepInEx/BepInEx/releases) (x64) into the Graveyard Keeper folder and run the game once.
