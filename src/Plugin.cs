@@ -40,7 +40,7 @@ namespace GKItemChest
 
         static bool InGame => MainGame.game_started && MainGame.me != null && MainGame.me.player != null && MainGame.me.save != null;
 
-        bool _dumped;
+        bool _dumped, _lures;
 
         void Update()
         {
@@ -50,6 +50,12 @@ namespace GKItemChest
                 try { Catalog.Dump(Path.Combine(Paths.BepInExRootPath, "item_chest_items.txt")); } catch (Exception e) { Log.LogWarning("dump: " + e.Message); }
             }
 
+            if (!_lures && GameBalance.me != null && GameBalance.me.items_data != null && GameBalance.me.items_data.Count > 0)
+            {
+                _lures = true;
+                try { Catalog.EnableLures(); } catch (Exception e) { Log.LogWarning("lures: " + e.Message); }
+            }
+
             if (!InGame) { WindowOpen = false; OverSlot = false; _nextSlotCheck = 0f; return; }
             if (WindowOpen && (Input.GetKeyDown(KeyCode.Escape) || !BaseGUI.all_guis_closed)) Close();
             var m = new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y);
@@ -57,7 +63,7 @@ namespace GKItemChest
             FreeHiddenSlots();
         }
 
-        public void Close() { WindowOpen = false; GUIUtility.keyboardControl = 0; }
+        public void Close() { WindowOpen = false; GUIUtility.keyboardControl = 0; IconArt.Forget(); }
 
         void OnGUI()
         {
@@ -184,6 +190,7 @@ namespace GKItemChest
         public void Give(Catalog.Entry it, int count)
         {
             var player = MainGame.me.player;
+            count = Catalog.PerClick(it.Def, count);
             bool big = it.Def.is_big; // carried overhead, never kept in the inventory
             if (big) count = Math.Min(count, MaxBig);
             int stack = big ? 1 : Math.Max(1, it.Def.stack_count);

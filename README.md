@@ -5,7 +5,7 @@ A BepInEx 5 plugin that adds a chest slot to the right of the hotbar. Click it t
 | Control | What it does |
 |---|---|
 | Click the chest slot | Opens / closes the Item Chest |
-| Tabs | All, Building, Gathered, Food, Alchemy, Graves & Bodies, Books & Paper, Tools & Gear, Other |
+| Tabs | All, Building, Gathered, Food, Alchemy, Graves & Bodies, Books & Paper, Tools & Gear, Fishing, Other |
 | Search box | Filters by item name |
 | Amount buttons | 1, 5, 10, 25, 50 or 100 per click |
 | Left-click an item | Adds the chosen amount to your inventory |
@@ -23,6 +23,8 @@ In crafting, cooking and building menus, click an ingredient to get it without o
 - Mouse only; a controller works as in the plain game.
 
 The window borrows the game's own art and pixel fonts at runtime; nothing from the game is included in this repository.
+
+The Fishing tab lists lures and bait first, then rods and fish. The steel lure and the lure with a gem are in the game with their own fishing odds, but the game never gives them out; here you can. Bait has to be in your main inventory, not inside a bag, to show up when you fish.
 
 Refugee Happiness (Game of Crone) can be used from your bag: right-click it and pick Use. It adds as much of the stack as the camp has room for (Camp Quality is the limit) and the rest stays in your bag.
 

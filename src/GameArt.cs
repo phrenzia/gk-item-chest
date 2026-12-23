@@ -41,6 +41,9 @@ namespace GKItemChest
         /// <summary>Virtual units per art pixel under the current GUI.matrix.</summary>
         public static float Unit => RefK > 0 ? 2f / RefK : ArtPx / Mathf.Max(0.01f, GUI.matrix.m00);
 
+        /// <summary>Moves a position onto a whole screen pixel (k = screen pixels per unit).</summary>
+        public static float Snap(float v, float k) => Mathf.Round(v * k) / k;
+
         /// <summary>Nine-slice a sprite into r. Borders are in art pixels.</summary>
         public static bool Sliced(Rect r, string sprite, int l, int t, int rt, int b, Color? tint = null, float unit = -1)
         {
@@ -61,6 +64,10 @@ namespace GKItemChest
             float[] ys = { r.y, r.y + T, r.yMax - B, r.yMax };
             float[] us = { tr.x, tr.x + l, tr.xMax - rt, tr.xMax };
             float[] vs = { tr.yMax, tr.yMax - t, tr.y + b, tr.y }; // texture v grows upward
+
+            // pieces that meet between two screen pixels leave a seam
+            float k = Mathf.Max(0.01f, GUI.matrix.m00);
+            for (int i = 0; i < 4; i++) { xs[i] = Snap(xs[i], k); ys[i] = Snap(ys[i], k); }
 
             var old = GUI.color;
             GUI.color = tint ?? Color.white;

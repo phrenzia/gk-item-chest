@@ -56,7 +56,8 @@ namespace GKItemChest
         /// <summary>An inventory cell, like the game's item slots.</summary>
         public static void Cell(Rect r, bool hover)
         {
-            if (!GameArt.Sliced(r, "icon_frame", 6, 6, 6, 6)) { Fill(r, Hex("101116")); Fill(new Rect(r.x + 1, r.y + 1, r.width - 2, r.height - 2), Hex("2A2B33")); }
+            float m = 4 * GameArt.Unit; // the art has 4 empty pixels all round
+            if (!GameArt.Sliced(new Rect(r.x - m, r.y - m, r.width + 2 * m, r.height + 2 * m), "icon_frame", 10, 10, 10, 10)) { Fill(r, Hex("101116")); Fill(new Rect(r.x + 1, r.y + 1, r.width - 2, r.height - 2), Hex("2A2B33")); }
             if (hover) { Fill(r, new Color(1, 1, 1, 0.08f)); Frame(r, Title, 0.9f); }
         }
 

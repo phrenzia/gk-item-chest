@@ -17,10 +17,33 @@ namespace GKItemChest
             public Sprite Icon;
         }
 
-        public static readonly string[] Tabs = { "All", "Building", "Gathered", "Food", "Alchemy", "Graves & Bodies", "Books & Paper", "Tools & Gear", "Other" };
+        public static readonly string[] Tabs = { "All", "Building", "Gathered", "Food", "Alchemy", "Graves & Bodies", "Books & Paper", "Tools & Gear", "Fishing", "Other" };
 
         public static List<Entry> All = new List<Entry>();
         static bool _built;
+
+        /// <summary>Lures the game has art, names and fishing odds for, but never hands out (it marks them "not used").
+        /// The gold lure is left out: the fishing screen does not take it as bait.</summary>
+        static readonly string[] Lures = { "bait_steel", "bait_gem" };
+
+        /// <summary>Makes the lures ordinary items. Done as soon as the game data is there, before a save is loaded.</summary>
+        public static void EnableLures()
+        {
+            foreach (var id in Lures)
+            {
+                var d = GameBalance.me.GetDataOrNull<ItemDefinition>(id);
+                if (d == null) { Plugin.Log.LogWarning("Lure not found: " + id); continue; }
+                d.not_used = false;
+                if (!d.has_durability && d.stack_count < 30) d.stack_count = 30; // like maggots and moths
+                Plugin.Log.LogInfo("Lure ready: " + id + " (" + d.type + ", stack " + d.stack_count + (d.has_durability ? ", wears by " + d.durability_decrease_on_use_speed + " per cast" : "") + ").");
+            }
+        }
+
+        /// <summary>How many one click really adds: a lure that wears down lasts many casts and takes a slot each, so one at a time.</summary>
+        public static int PerClick(ItemDefinition d, int amount) => d.type == ItemDefinition.ItemType.Bait && d.has_durability ? 1 : amount;
+
+        /// <summary>In the Fishing tab lures and bait come first, then rods, then fish.</summary>
+        public static int Rank(Entry e) => e.Id.StartsWith("bait_") ? 0 : e.Def.type == ItemDefinition.ItemType.Bait ? 1 : e.Def.type == ItemDefinition.ItemType.FishingRod ? 2 : 3;
 
         public static void Build()
         {
@@ -44,12 +67,12 @@ namespace GKItemChest
             }
             All = list.OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase).ToList();
             _built = true;
-            Plugin.Log.LogInfo("Item chest: " + All.Count + " items.");
+            Plugin.Log.LogInfo("Item chest: " + All.Count + " items, " + All.Count(e => e.Tab == "Fishing") + " for fishing.");
         }
 
         public static bool Usable(ItemDefinition d)
         {
-            if (d == null || string.IsNullOrEmpty(d.id) || d.not_used || d.is_placeholder) return false;
+            if (d == null || string.IsNullOrEmpty(d.id) || d.not_used && d.type != ItemDefinition.ItemType.FishingRod || d.is_placeholder) return false;
             int t = (int)d.type;
             if (t < 0 || t >= 10000) return false; // most real items are type None (0)
             if (d.type == ItemDefinition.ItemType.Hand || d.type == ItemDefinition.ItemType.Body) return false;
@@ -75,7 +98,8 @@ namespace GKItemChest
             string id = d.id.ToLowerInvariant();
             int t = (int)d.type;
             if (t == 50 || t == 60 || t == 61 || Starts(id, "rat_", "b_", "box_")) return "Other";
-            if (t == 31 || Starts(id, "butterfly", "maggot", "moth")) return "Gathered";
+            if (t == 31 || t == 6 || Starts(id, "fish_")) return "Fishing";
+            if (Starts(id, "butterfly", "maggot", "moth")) return "Gathered";
             if ((t >= 1 && t <= 10) || t == 12 || t == 13 || t == 20 || t == 400 || Starts(id, "bag_", "axe_", "pickaxe_", "shovel_", "sword", "broken_sword", "hammer_", "armor_", "chisel")) return "Tools & Gear";
             if ((t >= 101 && t <= 103) || (t >= 200 && t <= 300)
                 || Starts(id, "grave_", "body", "skull", "bone", "flesh", "fat", "blood", "skin", "brain", "heart", "intestine", "lungs", "organs", "scalp", "tongue", "eye", "muscle", "soul_", "embalm", "funeral_urn", "pail_blood", "goo_blood", "skroll_skin", "nails_bloody", "preservative"))
@@ -85,7 +109,7 @@ namespace GKItemChest
             if (Starts(id, "meal:", "snack:", "dessert:", "dinner:", "bottle_", "cup_", "pail_apple", "pail_berry", "pail_grape", "fillet", "raw_meat", "packet_meat", "egg", "dough", "butter", "cheese",
                        "jug_milk", "flour", "foodstuff", "tavern_food", "taste_booster", "sauce", "nori", "fork_salty", "hop_honey", "goo_salt", "potion_berries"))
                 return "Food";
-            if (Starts(id, "fish_", "fruit:", "flw_", "shr_", "jelly_slug", "seedling", "hiccup_grass", "golden_apple", "magic_pumpkin", "bat_wing", "spider_web", "crop_waste", "honey", "beeswax", "bee", "water", "pail_water", "peat")
+            if (Starts(id, "fruit:", "flw_", "shr_", "jelly_slug", "seedling", "hiccup_grass", "golden_apple", "magic_pumpkin", "bat_wing", "spider_web", "crop_waste", "honey", "beeswax", "bee", "water", "pail_water", "peat")
                 || id.Contains("_seed") || id.Contains("_crop")) return "Gathered";
             if (Starts(id, "alchemy_", "goo_", "powder_", "pot_", "drop_", "acid", "alkali", "glue", "ash", "seed_oil", "death_emulsion", "memory_", "zombie_juise", "tanning_agent", "infusion", "flask_")
                 || id.Contains("elixir")) return "Alchemy";

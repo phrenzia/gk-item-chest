@@ -4,7 +4,7 @@ namespace GKItemChest
 {
     public static class Hud
     {
-        static int _left = -1;
+        static int _left = -1, _right;
 
         /// <summary>Size and spacing of the mod buttons beside the hotbar. All mods work it out the same way, so the row lines up;
         /// on a narrow screen it shrinks to stay on it.</summary>
@@ -14,9 +14,10 @@ namespace GKItemChest
             {
                 var mods = BepInEx.Bootstrap.Chainloader.PluginInfos;
                 _left = (mods.ContainsKey("gkbonesteed.mount") ? 1 : 0) + (mods.ContainsKey("gkenergypotion.tonic") ? 2 : 0) + (mods.ContainsKey("gkbodydelivery.button") ? 1 : 0);
+                _right = Mathf.Max(1, (mods.ContainsKey("gkitemchest.chest") ? 1 : 0) + (mods.ContainsKey("gkenergydrain.button") ? 1 : 0));
             }
             size = Mathf.Round(bar.height * 0.7f); gap = 14 * k;
-            float f = Mathf.Min((Screen.width - bar.xMax - 4) / (gap + size), _left > 0 ? (bar.x - 4) / (_left * (gap + size)) : 1f);
+            float f = Mathf.Min((Screen.width - bar.xMax - 4) / (_right * (gap + size)), _left > 0 ? (bar.x - 4) / (_left * (gap + size)) : 1f);
             if (f >= 1f) return;
             f = Mathf.Max(0.3f, f);
             size = Mathf.Floor(size * f); gap = Mathf.Floor(gap * f);

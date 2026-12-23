@@ -19,7 +19,7 @@ namespace GKItemChest
         {
             // dim the world, swallow clicks outside the window
             Look.Fill(new Rect(-2000, -2000, 6000, 6000), new Color(0, 0, 0, 0.55f));
-            var win = new Rect(170, 60, 940, 760);
+            var win = new Rect(170, 44, 940, 792);
             Look.Window(win);
             float pad = Mathf.Max(14f, Look.Margin + 6f);
             float x = win.x + pad, w = win.width - pad * 2, y = win.y + pad;
@@ -46,20 +46,25 @@ namespace GKItemChest
             if (Look.Button(new Rect(bar.xMax - 112, y + 8, 104, 30), "Close (Esc)", Look.Red, 13)) { p.Close(); return; }
             y += 56;
 
-            // tabs
-            var tabBar = new Rect(x, y, w, 38);
-            Look.Strip(tabBar);
+            // tabs, in two rows so their text keeps the size of the rest
+            const float tabH = 30;
+            int perRow = (Catalog.Tabs.Length + 1) / 2;
+            Look.Strip(new Rect(x, y, w, tabH * 2 + 11));
             var counts = Catalog.Tabs.Select(t => t == "All" ? Catalog.All.Count : Catalog.All.Count(e => e.Tab == t)).ToArray();
-            float tx = x + 4, avail = w - 8;
-            var widths = Catalog.Tabs.Select((t, i) => Look.TextW(t + " " + counts[i], 13, FontStyle.Bold) + 20).ToArray();
-            float scale = Mathf.Min(1f, (avail - (widths.Length - 1) * 3) / widths.Sum());
-            for (int i = 0; i < Catalog.Tabs.Length; i++)
+            for (int row = 0; row < 2; row++)
             {
-                float tw2 = widths[i] * scale;
-                if (Look.Tab(new Rect(tx, y + 4, tw2, 30), Catalog.Tabs[i] + " " + counts[i], _tab == i, 13)) { _tab = i; _scroll = Vector2.zero; }
-                tx += tw2 + 3;
+                int from = row * perRow, n = Mathf.Min(perRow, Catalog.Tabs.Length - from);
+                var widths = Enumerable.Range(from, n).Select(i => Look.TextW(Catalog.Tabs[i] + " " + counts[i], 13, FontStyle.Bold) + 20).ToArray();
+                float scale = (w - 8 - (n - 1) * 3) / widths.Sum(), tx = x + 4;
+                for (int i = 0; i < n; i++)
+                {
+                    int tabIx = from + i;
+                    float tw2 = widths[i] * scale;
+                    if (Look.Tab(new Rect(tx, y + 4 + row * (tabH + 3), tw2, tabH), Catalog.Tabs[tabIx] + " " + counts[tabIx], _tab == tabIx, 13)) { _tab = tabIx; _scroll = Vector2.zero; }
+                    tx += tw2 + 3;
+                }
             }
-            y += 48;
+            y += tabH * 2 + 21;
 
             // amount picker
             Look.Label(new Rect(x + 4, y, 120, 32), "Amount:", 14, Look.Text, FontStyle.Bold, TextAnchor.MiddleLeft);
@@ -78,6 +83,9 @@ namespace GKItemChest
             string tab = Catalog.Tabs[_tab];
             string q = (_search ?? "").Trim().ToLowerInvariant();
             var items = Catalog.All.Where(e => (tab == "All" || e.Tab == tab) && (q.Length == 0 || e.Name.ToLowerInvariant().Contains(q))).ToList();
+            if (tab == "Fishing") items = items.OrderBy(Catalog.Rank).ToList(); // keeps the name order inside each group
+            float px = Mathf.Max(0.01f, GUI.matrix.m00); // whole screen pixels, or the cells get seams
+            x = GameArt.Snap(x, px); y = GameArt.Snap(y, px);
             var gridRect = new Rect(x, y, w, win.yMax - pad - y);
             const float cell = 64, gap = 6;
             int cols = Mathf.Max(1, Mathf.FloorToInt((gridRect.width - 14 + gap) / (cell + gap)));
@@ -89,6 +97,7 @@ namespace GKItemChest
                 Look.Label(new Rect(x, y + 30, w, 30), q.Length > 0 ? "No items match \"" + _search + "\"." : "No items here.", 14, Look.Text2, FontStyle.Normal, TextAnchor.UpperCenter);
 
             _scroll = Look.BeginScroll(gridRect, _scroll, new Rect(0, 0, gridRect.width - 14, inner));
+            _scroll.y = GameArt.Snap(_scroll.y, px);
             Catalog.Entry hovered = null;
             int first = Mathf.Max(0, Mathf.FloorToInt(_scroll.y / (cell + gap)) * cols);
             int last = Mathf.Min(items.Count, first + (Mathf.CeilToInt(gridRect.height / (cell + gap)) + 1) * cols);
@@ -98,7 +107,7 @@ namespace GKItemChest
                 var r = new Rect(gx0 + (i % cols) * (cell + gap), (i / cols) * (cell + gap), cell, cell);
                 bool hover = r.Contains(Event.current.mousePosition) && new Rect(0, _scroll.y, gridRect.width, gridRect.height).Contains(Event.current.mousePosition);
                 Look.Cell(r, hover);
-                DrawIcon(e.Icon, r);
+                IconArt.Draw(e.Icon, r, GameArt.Unit, cell - 12);
                 int stars = Catalog.Stars(e.Id);
                 for (int s = 0; s < stars; s++)
                 {
@@ -114,21 +123,7 @@ namespace GKItemChest
             GUI.EndScrollView();
 
             Look.Click(new Rect(-2000, -2000, 6000, 6000));
-            if (hovered != null) Look.Tooltip(hovered.Name + (Catalog.Stars(hovered.Id) > 0 ? "  (quality " + Catalog.Stars(hovered.Id) + ")" : ""), "Stack of " + Math.Max(1, hovered.Def.stack_count) + "  -  click to add " + Amounts[_amountIx]);
-        }
-
-        /// <summary>Draws an item sprite centred in a cell, at a whole-pixel scale so it stays crisp.</summary>
-        static void DrawIcon(Sprite s, Rect cell)
-        {
-            if (s == null || Event.current.type != EventType.Repaint) return;
-            var tr = s.textureRect;
-            float k = GUI.matrix.m00;
-            float room = (cell.width - 12) * k;
-            float px = Mathf.Max(1f, Mathf.Floor(room / Mathf.Max(tr.width, tr.height)));
-            float dw = tr.width * px / k, dh = tr.height * px / k;
-            var dst = new Rect(Mathf.Round((cell.center.x - dw / 2f) * k) / k, Mathf.Round((cell.center.y - dh / 2f) * k) / k, dw, dh);
-            var tex = s.texture;
-            GUI.DrawTextureWithTexCoords(dst, tex, new Rect(tr.x / tex.width, tr.y / tex.height, tr.width / tex.width, tr.height / tex.height));
+            if (hovered != null) Look.Tooltip(hovered.Name + (Catalog.Stars(hovered.Id) > 0 ? "  (quality " + Catalog.Stars(hovered.Id) + ")" : ""), "Stack of " + Math.Max(1, hovered.Def.stack_count) + "  -  click to add " + Catalog.PerClick(hovered.Def, Amounts[_amountIx]));
         }
     }
 }
